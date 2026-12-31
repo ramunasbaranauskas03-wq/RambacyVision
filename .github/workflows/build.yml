@@ -1,0 +1,27 @@
+name: Build Rambacy Vision
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          SRC=$(dirname "$(grep -rl --include=CMakeLists.txt 'project(RambacyVision ' . | head -1)")
+          cmake -S "$SRC" -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
+          cmake --build build --config Release --parallel 4
+          OUT="Rambacy Vision"
+          mkdir "$OUT"
+          cp -R build/RambacyVision_artefacts/Release/VST3/*.vst3 "$OUT/"
+          cp -R build/RambacyVision_artefacts/Release/AU/*.component "$OUT/"
+          cp "$SRC/Install.command" "$OUT/"
+          chmod +x "$OUT/Install.command"
+          codesign --force --deep -s - "$OUT/Rambacy Vision.vst3"
+          codesign --force --deep -s - "$OUT/Rambacy Vision.component"
+          ditto -c -k --keepParent "$OUT" Rambacy-Vision-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rambacy-Vision-macOS
+          path: Rambacy-Vision-macOS.zip
